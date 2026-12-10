@@ -24,14 +24,14 @@ AI vendors sell support agents with ROI claims that ignore what happens when the
 ├── README.md
 ├── B06-Human-Or-Agent-AI-Support-ROI.ipynb   # Final notebook: cleaning, 17 questions in SQL, conclusions
 ├── images/                                  # ERD, dashboard and website screenshots
-└── site/                                    # Website source (static HTML/CSS/JS, deployed on Vercel)
+└── vercel-site/                             # Website source (static HTML/CSS/JS, deployed on Vercel)
 ```
 
 ## How to use
 
 - **Explore the results:** open the website or the Tableau Public dashboard above. Enter your own human cost per ticket to see which setup wins for you.
 - **Run the notebook:** open it in Google Colab and choose **Runtime → Run all**. It queries the BigQuery dataset `ba-777-team06.llm_agent_traces`, so you need access to that project (or load the source data into your own). The human cost H is set in the Setup cell.
-- **Run the website locally:** serve the `site/` folder with any static server, for example `npx serve site`. See `site/README.md` for deployment notes.
+- **Run the website locally:** serve the `vercel-site/` folder with any static server, for example `npx serve vercel-site`. See `vercel-site/README.md` for deployment notes.
 
 ## Screenshots
 
@@ -60,4 +60,4 @@ BA777, Boston University Questrom School of Business, Cohort B, Team 6 (B06).
 
 ## GenAI disclosure
 
-The website was built with Claude (Anthropic); its prompts are in `site/PROMPTS.md`. How AI was used in the analysis is disclosed at the end of the notebook.
+The website was built with Claude (Anthropic); its prompts are in `vercel-site/PROMPTS.md`. How AI was used in the analysis is disclosed at the end of the notebook.
