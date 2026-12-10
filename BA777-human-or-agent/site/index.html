@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Human vs. AI Customer Support: ROI Dashboard (BA777 Team B06)</title>
+  <meta name="description" content="Every AI support setup we tested costs less per ticket than an all-human team. Enter your own human cost per ticket to see which setup wins, based on 4,649 recorded attempts.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='3' width='4' height='10' fill='%231F4E8C'/%3E%3Crect x='5' y='3' width='10' height='10' fill='%23A9BFDF'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,650&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#calculator">Skip to the calculator</a>
+  <header class="site">
+    <div class="wrap bar">
+      <a class="brand" href="#top">Human or Agent?</a>
+      <nav aria-label="Sections">
+        <a href="#calculator">Cost per ticket</a>
+        <a href="#explore">Compare setups</a>
+        <a href="#upgrade">Upgrade check</a>
+        <a href="#dashboard">Dashboard</a>
+        <a href="#about">About the data</a>
+        <a href="#faq">Ask</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="top" class="wrap hero">
+      <div class="hero-text">
+        <h1>Human vs. AI Customer Support: ROI Dashboard</h1>
+        <p class="lede">Every AI support setup we tested costs less per ticket than an all-human team, and the cheapest cuts cost by about 75%. Enter your own human cost per ticket to see which setup wins for you. Based on 4,649 recorded attempts by 5 models in 4 frameworks.</p>
+        <p class="hero-actions">
+          <button type="button" class="btn" data-insight-action="tour">Take the 1-minute tour</button>
+          <button type="button" class="btn ghost" data-insight-action="another">Show me an insight</button>
+        </p>
+      </div>
+      <!-- Simple hand-drawn comparison at the $8.01 default (values from assets/data.json; see the calculator for live numbers) -->
+      <figure class="hero-fig" aria-label="Cost per ticket at $8.01 per human ticket: cheapest setup $1.95 versus all-human $8.01">
+        <div class="hf-row">
+          <span class="hf-lbl">All-human team</span>
+          <span class="hf-bar"><i class="hf-hu" style="width:100%"></i></span>
+          <span class="hf-val">$8.01</span>
+        </div>
+        <div class="hf-row">
+          <span class="hf-lbl">Cheapest setup<br><small>DeepSeek-V3.2 on smolagents_code</small></span>
+          <span class="hf-bar"><i class="hf-ai" style="width:0.73%"></i><i class="hf-hu" style="width:23.6%"></i></span>
+          <span class="hf-val">$1.95</span>
+        </div>
+        <figcaption><span class="nw"><i class="sw ai"></i> AI cost per attempt</span> <span class="nw"><i class="sw hu"></i> Human fallback per ticket</span> <span>At $8.01 per human ticket (Gartner, 2019)</span></figcaption>
+      </figure>
+    </section>
+
+    <section id="calculator" class="wrap block">
+      <h2>What one support ticket costs you with an AI agent</h2>
+      <p class="intro">The AI tries every ticket. When it fails, a person takes over, and you pay for both.</p>
+
+      <div class="calc">
+        <form class="inputs" id="inputs" aria-label="Your support costs">
+          <fieldset>
+            <legend>Human cost per ticket (H), $</legend>
+            <div class="mode" role="radiogroup" aria-label="How to set the human cost per ticket">
+              <label><input type="radio" name="hmode" value="bench" checked> Industry benchmark ($8.01)</label>
+              <label><input type="radio" name="hmode" value="own"> Calculate from my team</label>
+            </div>
+            <div id="bench-box" class="hint">Default: $8.01, Gartner's cost per live contact (2019). Or calculate it from your team's salary, handle time and occupancy.</div>
+            <div id="own-box" hidden>
+              <label class="field">Annual salary per agent <span class="unit">$</span>
+                <input type="number" id="salary" min="10000" max="200000" step="1000" value="44780"></label>
+              <label class="field">Benefits and overhead <span class="unit">%</span>
+                <input type="number" id="overhead" min="0" max="150" step="5" value="30"></label>
+              <label class="field">Average handle time <span class="unit">min</span>
+                <input type="number" id="aht" min="1" max="60" step="0.5" value="6"></label>
+              <label class="field">Time spent on tickets (occupancy) <span class="unit">%</span>
+                <input type="number" id="occ" min="20" max="100" step="5" value="75"></label>
+              <p class="hint">Default salary: BLS median for customer service representatives ($21.53/hr × 2,080 hours).</p>
+            </div>
+            <output class="h-out" id="h-out" aria-live="polite"></output>
+          </fieldset>
+
+          <fieldset>
+            <legend>Your volume and platform cost</legend>
+            <label class="field">Tickets per month
+              <input type="number" id="volume" min="100" max="10000000" step="100" value="20000"></label>
+            <label class="field">Platform cost per month <span class="unit">$</span>
+              <input type="number" id="fee" min="0" max="1000000" step="500" value="5000"></label>
+            <label class="field">Ticket type
+              <select id="domain">
+                <option value="all">All three domains</option>
+                <option value="airline">Airline</option>
+                <option value="retail">Retail</option>
+                <option value="telecom">Telecom</option>
+              </select></label>
+          </fieldset>
+        </form>
+
+        <div class="result">
+          <div class="best" id="best" aria-live="polite"></div>
+          <figure class="chart-fig">
+            <figcaption>
+              <span class="fig-title">Cost per ticket for each setup, cheapest first</span>
+              <span class="legend"><i class="sw ai"></i>AI cost per attempt <i class="sw hu"></i>Human fallback per ticket <i class="sw line"></i>All-human team</span>
+            </figcaption>
+            <div id="chart" class="chart" role="img" aria-label="Bar chart of cost per ticket by setup"></div>
+            <p class="note">Cost per ticket = AI cost per attempt + (1 − resolution rate) × human cost per ticket. Setups with fewer than 30 runs for the selected ticket type are hidden. Hover or focus a bar for details.</p>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="explore" class="wrap block">
+      <h2>The framework matters as much as the model</h2>
+      <p class="intro">The same model can resolve most tickets in one framework and almost none in another. Kimi-K2.5 resolves 71% of tickets on tool_calling vs. under 1% on openai_solo, so choose the framework first, then the model.</p>
+      <div class="controls">
+        <label>Framework
+          <select id="fw-filter"><option value="all">All frameworks</option></select></label>
+        <span class="hint" id="explore-h"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="setup-table">
+          <thead><tr>
+            <th scope="col"><button data-k="label">Setup</button></th>
+            <th scope="col" class="num"><button data-k="n">Runs</button></th>
+            <th scope="col" class="num"><button data-k="R">Resolution rate</button></th>
+            <th scope="col" class="num"><button data-k="C">AI cost per attempt</button></th>
+            <th scope="col" class="num"><button data-k="hyb">Cost per ticket</button></th>
+            <th scope="col" class="num"><button data-k="save">Saving vs all-human</button></th>
+            <th scope="col" class="num"><button data-k="avgMin">Minutes*</button></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note">Sort by any column. Resolution rates show the 95% margin of error. * Average minutes to resolve a ticket; openai_solo is left blank because its timer is unreliable in the source data.</p>
+    </section>
+
+    <section id="upgrade" class="wrap block">
+      <h2>Is a pricier model worth it?</h2>
+      <p class="intro">An upgrade pays off when each extra resolution costs less than a human ticket. Pick a framework and two models; the human cost per ticket comes from the calculator above.</p>
+      <form class="controls" id="up-form">
+        <label>Framework <select id="up-fw"></select></label>
+        <label>Current model <select id="up-from"></select></label>
+        <label>Upgrade to <select id="up-to"></select></label>
+      </form>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+    </section>
+
+    <section id="dashboard" class="wrap block">
+      <h2>Explore the full dashboard</h2>
+      <p class="intro">Two views: the decision, and whether a pricier model is worth it. Type in your own human cost per ticket.</p>
+      <!-- TEAM: the dashboard URLs are set in ONE place: TABLEAU_URLS at the top of assets/tableau.js -->
+      <div class="embed" id="tableau">
+        <div class="tabs" role="tablist" aria-label="Dashboard views">
+          <button type="button" role="tab" id="tab-dash1" data-key="dash1" aria-selected="true" aria-controls="tab-panel">P1 | The decision</button>
+          <button type="button" role="tab" id="tab-dash2" data-key="dash2" aria-selected="false" aria-controls="tab-panel" tabindex="-1">P2 | Is a pricier model worth it?</button>
+        </div>
+        <div class="tab-panel" id="tab-panel" role="tabpanel" aria-label="Selected dashboard view">
+          <p class="viz-status" role="status" hidden></p>
+          <div class="tab-stage"><div class="viz-frame"></div></div>
+          <p class="viz-signin" hidden>Sign in to the MSBA Tableau Cloud site to view the live dashboard.</p>
+          <p class="viz-small" hidden>The dashboard is shrunk to fit this screen. <a href="#" target="_blank" rel="noopener">Open it full size in Tableau</a></p>
+          <div class="viz-fallback" hidden>
+            <p class="fb-note">The live dashboard link is coming soon.</p>
+            <p class="fb-actions">
+              <a class="fb-open btn" href="#" target="_blank" rel="noopener" hidden>Open the dashboard in Tableau Cloud</a>
+              <button type="button" class="fb-retry btn ghost" hidden>Try the live view here again</button>
+            </p>
+            <div class="fb-shot" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="wrap block about">
+      <h2>About the data</h2>
+      <p class="intro">What we used, and what to read with care.</p>
+      <div class="cols">
+        <div>
+          <h3>What we used</h3>
+          <ul>
+            <li><a href="https://huggingface.co/datasets/Exgentic/agent-llm-traces-v2">Exgentic Agent LLM Traces v2</a>: 4,649 recorded agent attempts with cost, outcome and every LLM call.</li>
+            <li><a href="https://github.com/sierra-research/tau2-bench">τ²-bench</a> by Sierra Research: the airline, retail and telecom support scenarios.</li>
+            <li>Human cost per ticket: Gartner ($8.01 per contact, 2019) and the U.S. Bureau of Labor Statistics (median pay, May 2025).</li>
+            <li>The dashboard is built in Tableau from the same setup-level tables. The calculator and tables on this page run in your browser and need no sign-in.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Read with care</h3>
+          <ul>
+            <li>Customers were simulated by an AI, so results show what agents can do, not live performance.</li>
+            <li>Cost per ticket = AI cost per attempt + (1 − resolution rate) × human cost per ticket. It assumes each failed ticket needs one full human contact.</li>
+            <li>AI cost per attempt is the recorded token spend; platform cost is your own input above.</li>
+            <li>Resolution rates carry a 95% margin of error, shown in the table. An upgrade whose gain is smaller than its margin is marked "Within margin of error".</li>
+            <li>Models ran in different months, so differences over time are not trends.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="wrap block">
+      <h2>Ask about the numbers</h2>
+      <p class="intro">Answers come from this project's results only.</p>
+      <p><button type="button" class="btn" id="faq-open">Open the question box</button></p>
+      <p class="team">BA777 Business Analytics Toolbox, Boston University Questrom. Cohort B, Team 6. <!-- TEAM: add member names --><br>
+        <span class="badge">AI-built</span> This site was built with Claude (Anthropic); every prompt used is listed in PROMPTS.md in the project files.</p>
+    </section>
+  </main>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+  <script src="assets/core.js"></script>
+  <script src="assets/app.js"></script>
+  <script src="assets/tableau.js"></script>
+  <script src="assets/voice.js"></script>
+  <script src="assets/answer.js"></script>
+  <script src="assets/insights.js"></script>
+  <script src="assets/chat.js"></script>
+</body>
+</html>
