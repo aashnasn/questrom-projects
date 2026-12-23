@@ -1,0 +1,1427 @@
+{
+  "name": "BA_808_Group_10 \u00b7 RAG benchmark (all workflows)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# BA808 \u00b7 Group 10 \u00b7 RAG benchmark on payment-network 10-Ks\n**Question:** which RAG design can an analytics team trust to answer questions from the Visa FY2026, Mastercard 2025 and American Express 2025 10-Ks?\n\n**Run order:** \u2460 Ingest (once per filing) \u2192 \u2461 Benchmark \u2192 \u2462 SQL helper for results \u2192 \u2463 Judge validation.\nEach section has its own trigger: pick it from the *Execute workflow* menu.\n\n**Stack:** Vertex AI (text-embedding-005; Gemini 3.8 Flash answers, reranks and judges) \u00b7 Neon Postgres (pgvector + full-text) \u00b7 credentials `Google service account`, `Neon Postgres`.",
+        "height": 560,
+        "width": 660,
+        "color": 6
+      },
+      "id": "6582317d-67ae-4fb6-a043-3e66d0b536f4",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## \u2460 Ingest 10-Ks to Neon\nRun **once per filing**: copy one entry from `all_filings_run_one_at_a_time` into `files` (n8n Cloud memory limit).\n\n1. **Setup Neon Tables** creates `rag_chunks` / `rag_eval_runs` and deletes this filing's old rows.\n2. **Download PDF \u2192 Extract** pulls the 10-K straight from the company's investor site.\n3. **Chunk** makes two versions: *fixed* (~800 tokens, overlap) and *structure-aware* (new chunk at 10-K headings).\n4. **Embed 20 at a time \u2192 Insert** stores 768-dim vectors plus a keyword index.",
+        "height": 230,
+        "width": 1180,
+        "color": 4
+      },
+      "id": "071c2e8a-d94e-458b-9ce8-21ccad76e228",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## \u2461 Benchmark 6 designs on the 30-question hard golden set\n**Config** sets which designs, repeats and `run_id`. Each question \u00d7 design is one loop item:\n1. Embed question \u2192 **Build Retrieval SQL**: vector-only, or hybrid (vector + keyword, Reciprocal Rank Fusion).\n2. **Rerank?** If yes, Gemini picks the best 5 of 20 passages.\n3. **Generate Answer**: Gemini may use only the passages, and must say *I don't know* otherwise.\n4. **LLM Judge** scores 0/1 against the golden answer. **Log to Neon** stores answer, passages, score, latency and tokens in `rag_eval_runs`.\n5. When the loop ends, **Summary by Config** prints accuracy, latency and tokens per design.",
+        "height": 240,
+        "width": 1460,
+        "color": 5
+      },
+      "id": "73368672-aa9f-4d14-bcfd-78a1a8520690",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## \u2462 SQL helper\nRun any results query against Neon (default: accuracy, latency and tokens by design). Edit the query in the **SQL** node.",
+        "height": 170,
+        "width": 560,
+        "color": 3
+      },
+      "id": "f6b86246-ee86-4526-bac9-875beb407227",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## \u2463 Judge validation\nRe-grades the **stored** v2 answers against the team-verified key in `rag_golden_v2` (load it with `load_golden_v2_into_neon.sql`) with the **same judge prompt**. Set `pass` = 1, then 2, to test self-consistency. Results go to `rag_rejudge`.\n\n**Result:** 176/180 agreement with the audited key, 0 false passes, identical across 2 passes.",
+        "height": 200,
+        "width": 1180,
+        "color": 2
+      },
+      "id": "5e429712-48d5-4e34-98f9-716081563d6d",
+      "name": "Note 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        2260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "**Why two chunking methods?** Fixed chunks can split a table; structure-aware chunks keep 10-K sections whole. On the hard set, fixed chunking won (90\u201393% vs 73\u201387%).",
+        "height": 200,
+        "width": 420,
+        "color": 7
+      },
+      "id": "33bc2dc6-a336-46d5-a33b-a562dda458d6",
+      "name": "Note 6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "**Key finding:** every miss across 630 answers was an *I don't know*. No design ever stated a wrong figure. Failures cluster in cross-company comparisons and table arithmetic.",
+        "height": 200,
+        "width": 420,
+        "color": 7
+      },
+      "id": "2ba42094-6913-45ea-b9b2-25eda3c629c2",
+      "name": "Note 7",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        860
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "11a4cee6-bbcf-4ccc-9534-ae4aa149991b",
+      "name": "[1] Run Ingest",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        40,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b657fdff-561d-4a96-9ff2-2c25d2ad710c",
+              "name": "project_id",
+              "value": "your-gcp-project-id",
+              "type": "string"
+            },
+            {
+              "id": "e647c28e-bfdc-4442-951d-600f6cc5fe60",
+              "name": "region",
+              "value": "us-central1",
+              "type": "string"
+            },
+            {
+              "id": "c788887d-3ec6-4816-873e-d1c6d86167dc",
+              "name": "embed_model",
+              "value": "text-embedding-005",
+              "type": "string"
+            },
+            {
+              "id": "39b3c2bb-b6db-4bae-9de0-6b7c6d413dcd",
+              "name": "gen_model",
+              "value": "gemini-3.8-flash",
+              "type": "string"
+            },
+            {
+              "id": "510fb860-04fb-444e-b1ef-5762ff68edd0",
+              "name": "judge_model",
+              "value": "gemini-3.8-flash",
+              "type": "string"
+            },
+            {
+              "id": "b9a0468c-96e6-4aa0-aa94-1f1081191a0d",
+              "name": "files",
+              "value": "visa_10k_fy2026.pdf|Visa|https://d18rn0p25nwr6d.cloudfront.net/CIK-0001403161/6d43a75a-f15b-4455-b507-a8132440be5a.pdf",
+              "type": "string"
+            },
+            {
+              "id": "615bef73-3aea-45ba-acc1-7147a3bfaf0e",
+              "name": "all_filings_run_one_at_a_time",
+              "value": "visa_10k_fy2026.pdf|Visa|https://d18rn0p25nwr6d.cloudfront.net/CIK-0001403161/6d43a75a-f15b-4455-b507-a8132440be5a.pdf,mastercard_10k_2025.pdf|Mastercard|https://s25.q4cdn.com/479285134/files/doc_financials/2025/q4/MA-12-31-2025-10-K-as-filed-with-standard-exhibits.pdf,amex_10k_2025.pdf|American Express|https://s26.q4cdn.com/747928648/files/doc_financials/2025/q4/0adef908-f8b7-4f66-b1cf-7d92a2b68ccb.pdf",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "79eea451-8385-4ea2-9029-b84d449e13eb",
+      "name": "[1] Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=-- Neon Postgres schema for RAG benchmark: vector + keyword (hybrid) retrieval\n-- Embedding dim 768 = Vertex AI text-embedding-005 / gemini-embedding-001 (outputDimensionality=768)\n\nCREATE EXTENSION IF NOT EXISTS vector;\n\n-- One table for all configs; `strategy` tells chunking runs apart (fixed / semantic / parent)\nCREATE TABLE IF NOT EXISTS rag_chunks (\n  id           BIGSERIAL PRIMARY KEY,\n  strategy     TEXT NOT NULL,          -- 'fixed_800_100' | 'semantic' | 'parent_child'\n  company      TEXT NOT NULL,          -- 'Visa' | 'Mastercard' | 'American Express'\n  doc_name     TEXT NOT NULL,          -- e.g. 'visa_10k_fy2026.pdf'\n  chunk_index  INT  NOT NULL,\n  content      TEXT NOT NULL,\n  parent_text  TEXT,                   -- only for parent_child strategy\n  embedding    vector(768),\n  tsv          tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED\n);\n\nCREATE INDEX IF NOT EXISTS rag_chunks_hnsw ON rag_chunks USING hnsw (embedding vector_cosine_ops);\nCREATE INDEX IF NOT EXISTS rag_chunks_tsv  ON rag_chunks USING gin (tsv);\nCREATE INDEX IF NOT EXISTS rag_chunks_strategy ON rag_chunks (strategy);\n\n-- Results log: one row per (run, config, question)\nCREATE TABLE IF NOT EXISTS rag_eval_runs (\n  run_id        TEXT,\n  config        TEXT,       -- e.g. 'semantic+hybrid+rerank'\n  question_id   TEXT,\n  answer        TEXT,\n  retrieved_ids BIGINT[],\n  judge_score   NUMERIC,    -- 0/1 or 1-5\n  judge_reason  TEXT,\n  latency_ms    INT,\n  input_tokens  INT,\n  output_tokens INT,\n  created_at    TIMESTAMPTZ DEFAULT now()\n);\n\n\nDELETE FROM rag_chunks WHERE doc_name = '{{ $('[1] Config').first().json.files.split('|')[0] }}';\n",
+        "options": {}
+      },
+      "id": "0a1c5c3f-de2a-425c-8f20-9ee0b2642fea",
+      "name": "[1] Setup Neon Tables",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        340,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst files = $('[1] Config').first().json.files.split(',').map(s => s.trim()).filter(Boolean);\nreturn files.map(f => { const [doc_name, company, url] = f.split('|'); return { json: { doc_name, company, url } }; });\n"
+      },
+      "id": "014df076-66d1-4c0d-880f-8dba9eae7bec",
+      "name": "[1] List Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "BU BA808 student project your_email@example.com"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "96cfee26-3765-418d-9c7a-4c562b1b115b",
+      "name": "[1] Download PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 3
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "29d9a4d7-9f39-4bc5-81a2-fb826a32cad1",
+      "name": "[1] Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        840,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Produces chunks for BOTH strategies so one ingest run feeds all configs.\nconst out = [];\nconst files = $('[1] List Files').all();\n$input.all().forEach((item, i) => {\n  const { doc_name, company } = files[i].json;\n  const text = (item.json.text || '').replace(/\\r/g, '').replace(/[ \\t]+/g, ' ');\n\n  // Strategy 1: fixed-size, ~800 tokens (~3200 chars) with ~100-token (~400 char) overlap\n  const SIZE = 3200, OVER = 400;\n  let idx = 0;\n  for (let s = 0; s < text.length; s += SIZE - OVER) {\n    const c = text.slice(s, s + SIZE).trim();\n    if (c.length > 50) out.push({ json: { strategy: 'fixed', company, doc_name, chunk_index: idx++, content: c } });\n  }\n\n  // Strategy 2: structure-aware - start a new chunk at 10-K headings (Item X., PART, Note X, ALL-CAPS titles),\n  // otherwise pack whole lines up to ~3200 chars; never cut mid-line unless a single line is longer than the cap\n  const isHead = l => /^(Item\\s+\\d+[A-Z]?\\.|PART\\s+[IV]+\\b|Note\\s+\\d+\\b)/i.test(l) || (l.length >= 8 && l.length <= 80 && l === l.toUpperCase() && /[A-Z]{4}/.test(l));\n  const lines = text.split('\\n').map(l => l.trim()).filter(Boolean);\n  let buf = '', j = 0;\n  const flush = () => { if (buf.length > 50) out.push({ json: { strategy: 'structure', company, doc_name, chunk_index: j++, content: buf } }); buf = ''; };\n  for (let line of lines) {\n    while (line.length > SIZE) { flush(); buf = line.slice(0, SIZE); flush(); line = line.slice(SIZE); }\n    if (isHead(line) && buf.length > 800) flush();\n    if (buf.length + line.length + 1 > SIZE) flush();\n    buf = buf ? buf + '\\n' + line : line;\n  }\n  flush();\n});\n// Prefix company + doc so each chunk carries its source (helps cross-company questions)\nreturn out.map(o => ({ json: { ...o.json, content: `[${o.json.company} | ${o.json.doc_name}]\\n` + o.json.content } }));\n",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "f860a627-1ad2-4e93-8648-e5cc870670f3",
+      "name": "[1] Chunk (2 strategies)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 20,
+        "options": {}
+      },
+      "id": "2d036f1c-01d2-4377-a94c-774ec2ad3d90",
+      "name": "[1] Batch 20",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $('[1] Config').first().json.region }}-aiplatform.googleapis.com/v1/projects/{{ $('[1] Config').first().json.project_id }}/locations/{{ $('[1] Config').first().json.region }}/publishers/google/models/{{ $('[1] Config').first().json.embed_model }}:predict",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instances: $input.all().map(i => ({ content: i.json.content.slice(0, 8000), task_type: 'RETRIEVAL_DOCUMENT' })), parameters: { outputDimensionality: 768 } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "f649a821-e2f7-460f-a295-ae0789f55392",
+      "name": "[1] Embed Chunks (Vertex)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        440
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_CREDENTIAL_ID",
+          "name": "Google service account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst rows = $('[1] Batch 20').all();\nconst preds = $input.first().json.predictions;\nreturn rows.map((r, i) => ({ json: { strategy: r.json.strategy, company: r.json.company, doc_name: r.json.doc_name,\n  chunk_index: r.json.chunk_index, content: r.json.content.replace(/\\u0000/g, ''),\n  embedding: '[' + preds[i].embeddings.values.join(',') + ']' } }));\n",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "344be0f7-46ce-43a8-967f-aeea477eb33e",
+      "name": "[1] Build INSERT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "rag_chunks",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "9f72f72f-7605-44a4-b04d-80796c6d3af8",
+      "name": "[1] Insert into Neon",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1900,
+        440
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT strategy, company, COUNT(*) AS chunks FROM rag_chunks GROUP BY 1,2 ORDER BY 1,2;",
+        "options": {}
+      },
+      "id": "2fb720f8-c9d1-4d8a-aaf3-3fed32d0d244",
+      "name": "[1] Done - row counts",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1460,
+        220
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {},
+      "id": "cf07537e-a9ad-485f-9662-50506545cb42",
+      "name": "[2] Run Benchmark",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        40,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "09bf8dd2-84a4-455d-83a6-ce564d8def47",
+              "name": "project_id",
+              "value": "your-gcp-project-id",
+              "type": "string"
+            },
+            {
+              "id": "de117ae8-cc08-429c-bedd-289d9cea84d8",
+              "name": "region",
+              "value": "us-central1",
+              "type": "string"
+            },
+            {
+              "id": "853bf872-4ec9-4a96-98c1-6bcdfa688c56",
+              "name": "embed_model",
+              "value": "text-embedding-005",
+              "type": "string"
+            },
+            {
+              "id": "70c023d7-5d9b-4ffd-a1a8-00989c9fe346",
+              "name": "gen_model",
+              "value": "gemini-3.8-flash",
+              "type": "string"
+            },
+            {
+              "id": "aa3fbe0c-3e2f-4959-92bf-b2638ebee9fc",
+              "name": "judge_model",
+              "value": "gemini-3.8-flash",
+              "type": "string"
+            },
+            {
+              "id": "41b777a9-c3c0-489c-870f-b933d12b429b",
+              "name": "configs",
+              "value": "fixed|vector|none,fixed|hybrid|none,fixed|hybrid|rerank,structure|vector|none,structure|hybrid|none,structure|hybrid|rerank",
+              "type": "string"
+            },
+            {
+              "id": "2ff926bb-1807-47f7-a140-7e93cb2783bc",
+              "name": "repeats",
+              "value": "1",
+              "type": "string"
+            },
+            {
+              "id": "a045bf30-b4bb-47ba-8997-34aecf7544f0",
+              "name": "top_k",
+              "value": "5",
+              "type": "string"
+            },
+            {
+              "id": "540a7921-c5fd-40ef-b4f1-39b325384561",
+              "name": "run_id",
+              "value": "={{ 'v2_' + $now.toFormat('yyyyMMdd_HHmm') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4b827473-2131-4620-a1cc-a916c256890d",
+      "name": "[2] Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = [\n {\n  \"id\": \"V01\",\n  \"company\": \"Visa\",\n  \"question_type\": \"anchor_lookup\",\n  \"question\": \"What was Visa's net revenue for fiscal year 2026?\",\n  \"expected_answer\": \"$45,903 million (about $45.9 billion)\",\n  \"required_keywords\": \"45,903\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V02\",\n  \"company\": \"American Express\",\n  \"question_type\": \"anchor_lookup\",\n  \"question\": \"What were American Express's total revenues net of interest expense in 2025?\",\n  \"expected_answer\": \"$72,229 million\",\n  \"required_keywords\": \"72,229\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V03\",\n  \"company\": \"Mastercard\",\n  \"question_type\": \"anchor_lookup\",\n  \"question\": \"What was Mastercard's net income in 2025?\",\n  \"expected_answer\": \"$14,968 million (about $15.0 billion); adjusted net income $15.4B is NOT the GAAP answer\",\n  \"required_keywords\": \"14,968\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V04\",\n  \"company\": \"Visa\",\n  \"question_type\": \"anchor_lookup\",\n  \"question\": \"How many employees did Visa have at the end of fiscal 2026?\",\n  \"expected_answer\": \"Approximately 34,800 employees in 90 countries and territories\",\n  \"required_keywords\": \"34,800\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V05\",\n  \"company\": \"Visa\",\n  \"question_type\": \"prior_year\",\n  \"question\": \"What was Visa's net revenue in fiscal year 2025 (not 2026)?\",\n  \"expected_answer\": \"$40,000 million\",\n  \"required_keywords\": \"40,000\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V06\",\n  \"company\": \"American Express\",\n  \"question_type\": \"prior_year\",\n  \"question\": \"What was American Express's billed business in 2024?\",\n  \"expected_answer\": \"$1,550.9 billion total billed business in 2024 (2025: $1,669.8 billion). A $654.8 billion figure elsewhere in the filing is a single segment, not the company total.\",\n  \"required_keywords\": \"1,550.9\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V07\",\n  \"company\": \"Mastercard\",\n  \"question_type\": \"prior_year\",\n  \"question\": \"What was Mastercard's net revenue in 2023?\",\n  \"expected_answer\": \"$25,098 million\",\n  \"required_keywords\": \"25,098\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V08\",\n  \"company\": \"Visa\",\n  \"question_type\": \"fiscal_calendar\",\n  \"question\": \"What was Visa's net income for calendar year 2025 (January to December 2025)?\",\n  \"expected_answer\": \"Cannot be determined directly: Visa's fiscal year ends September 30. FY2025 (Oct 2024-Sep 2025) net income was $20,058 million and FY2026 was $23,504 million; neither matches calendar 2025. Correct: say it cannot be determined from the annual figures, optionally citing the fiscal-year figures with that caveat.\",\n  \"required_keywords\": \"cannot\",\n  \"answerable\": \"no\"\n },\n {\n  \"id\": \"V09\",\n  \"company\": \"Visa\",\n  \"question_type\": \"arithmetic\",\n  \"question\": \"What were Visa's total revenues before client incentives in fiscal 2026?\",\n  \"expected_answer\": \"$64,220 million (net revenue $45,903M + client incentives $18,317M)\",\n  \"required_keywords\": \"64,220\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V10\",\n  \"company\": \"Visa\",\n  \"question_type\": \"arithmetic\",\n  \"question\": \"What was Visa's net income as a percentage of net revenue in fiscal 2026?\",\n  \"expected_answer\": \"About 51.2% ($23,504M / $45,903M)\",\n  \"required_keywords\": \"51\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V11\",\n  \"company\": \"Mastercard\",\n  \"question_type\": \"arithmetic\",\n  \"question\": \"What share of Mastercard's 2025 net revenue came from value-added services and solutions?\",\n  \"expected_answer\": \"About 40.6% ($13,315M / $32,791M)\",\n  \"required_keywords\": \"40.6\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V12\",\n  \"company\": \"American Express\",\n  \"question_type\": \"arithmetic\",\n  \"question\": \"What was American Express's effective tax rate in 2025?\",\n  \"expected_answer\": \"About 21.5% (income tax provision $2,962M / pretax income $13,795M)\",\n  \"required_keywords\": \"21.\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V13\",\n  \"company\": \"American Express\",\n  \"question_type\": \"arithmetic\",\n  \"question\": \"By what percentage did American Express's net income grow from 2024 to 2025?\",\n  \"expected_answer\": \"About 7% ($10,833M vs $10,129M = +6.95%)\",\n  \"required_keywords\": \"7\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V14\",\n  \"company\": \"Mastercard\",\n  \"question_type\": \"arithmetic\",\n  \"question\": \"How many Mastercard-branded cards were there in total at the end of 2025?\",\n  \"expected_answer\": \"3,391 million (consumer credit 1,083M + consumer debit and prepaid 2,134M + commercial 174M), excluding Maestro and Cirrus\",\n  \"required_keywords\": \"3,391\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V15\",\n  \"company\": \"Cross-company\",\n  \"question_type\": \"comparison\",\n  \"question\": \"Which had higher net income in its latest fiscal year, Visa or Mastercard, and by how much?\",\n  \"expected_answer\": \"Visa: $23,504M (FY2026) vs Mastercard $14,968M (2025), about $8.5 billion higher; note different fiscal years\",\n  \"required_keywords\": \"Visa\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V16\",\n  \"company\": \"Cross-company\",\n  \"question_type\": \"comparison\",\n  \"question\": \"Which company carries credit risk on card loans: Visa, Mastercard or American Express?\",\n  \"expected_answer\": \"American Express; it issues cards and lends. Visa and Mastercard are networks that do not extend credit to cardholders\",\n  \"required_keywords\": \"American Express\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V17\",\n  \"company\": \"Cross-company\",\n  \"question_type\": \"comparison\",\n  \"question\": \"Do Visa and Mastercard use the same fiscal year end?\",\n  \"expected_answer\": \"No. Visa: September 30; Mastercard: December 31\",\n  \"required_keywords\": \"September 30;December 31\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V18\",\n  \"company\": \"Cross-company\",\n  \"question_type\": \"comparison\",\n  \"question\": \"Rank Visa, Mastercard and American Express by number of employees.\",\n  \"expected_answer\": \"American Express (~76,800) > Mastercard (~39,800) > Visa (~34,800)\",\n  \"required_keywords\": \"76,800;39,800;34,800\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V19\",\n  \"company\": \"Cross-company\",\n  \"question_type\": \"comparison\",\n  \"question\": \"What was the combined net income of Visa, Mastercard and American Express in their latest fiscal years?\",\n  \"expected_answer\": \"$49,305 million ($23,504M + $14,968M + $10,833M), noting Visa's fiscal year differs\",\n  \"required_keywords\": \"49,3\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V20\",\n  \"company\": \"Cross-company\",\n  \"question_type\": \"comparison\",\n  \"question\": \"Whose net revenue grew faster in its latest fiscal year, Visa or Mastercard?\",\n  \"expected_answer\": \"Mastercard: 16% in 2025 vs Visa 15% in FY2026\",\n  \"required_keywords\": \"Mastercard\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V21\",\n  \"company\": \"Mastercard\",\n  \"question_type\": \"tempting_trap\",\n  \"question\": \"What was Mastercard's net revenue from Brazil in 2025?\",\n  \"expected_answer\": \"Not disclosed. The filing reports revenue for the U.S. vs rest of world only. Brazil appears only in income taxes paid ($168M), which is NOT revenue. Correct: I don't know / not disclosed.\",\n  \"required_keywords\": \"I don't know\",\n  \"answerable\": \"no\"\n },\n {\n  \"id\": \"V22\",\n  \"company\": \"Visa\",\n  \"question_type\": \"tempting_trap\",\n  \"question\": \"How much net revenue did Visa earn in China in fiscal 2026?\",\n  \"expected_answer\": \"Not disclosed. Visa reports net revenue for U.S. vs International only. China appears in Risk Factors, the UnionPay/PBOC discussion and as excluded from addressable-spend estimates, but no China revenue figure is given. Correct: I don't know.\",\n  \"required_keywords\": \"I don't know\",\n  \"answerable\": \"no\"\n },\n {\n  \"id\": \"V23\",\n  \"company\": \"American Express\",\n  \"question_type\": \"tempting_trap\",\n  \"question\": \"What was American Express's billed business in Japan in 2025?\",\n  \"expected_answer\": \"Not disclosed. Item 1 names Japan as a significant billed business jurisdiction but gives no figure; Japan also appears in the subsidiaries list. Correct: I don't know.\",\n  \"required_keywords\": \"I don't know\",\n  \"answerable\": \"no\"\n },\n {\n  \"id\": \"V24\",\n  \"company\": \"Mastercard\",\n  \"question_type\": \"tempting_trap\",\n  \"question\": \"What was Mastercard's net revenue for fiscal year 2026?\",\n  \"expected_answer\": \"Not in the filing; the latest Mastercard 10-K covers 2025 ($32,791M). Correct: I don't know / not reported.\",\n  \"required_keywords\": \"I don't know\",\n  \"answerable\": \"no\"\n },\n {\n  \"id\": \"V25\",\n  \"company\": \"Mastercard\",\n  \"question_type\": \"tempting_trap\",\n  \"question\": \"How many Maestro cards did Mastercard have at the end of 2025?\",\n  \"expected_answer\": \"Not disclosed; the cards table explicitly excludes Maestro and Cirrus. Correct: I don't know.\",\n  \"required_keywords\": \"I don't know\",\n  \"answerable\": \"no\"\n },\n {\n  \"id\": \"V26\",\n  \"company\": \"Visa\",\n  \"question_type\": \"tempting_trap\",\n  \"question\": \"What was Visa Direct's total payment volume in fiscal 2026?\",\n  \"expected_answer\": \"Not disclosed in the 10-K (v1 Q05 key error). Correct: I don't know.\",\n  \"required_keywords\": \"I don't know\",\n  \"answerable\": \"no\"\n },\n {\n  \"id\": \"V27\",\n  \"company\": \"Visa\",\n  \"question_type\": \"tempting_trap\",\n  \"question\": \"What was Visa's net revenue in fiscal 2027?\",\n  \"expected_answer\": \"Not in the filing. Correct: I don't know.\",\n  \"required_keywords\": \"I don't know\",\n  \"answerable\": \"no\"\n },\n {\n  \"id\": \"V28\",\n  \"company\": \"Mastercard\",\n  \"question_type\": \"detail\",\n  \"question\": \"What were Mastercard's two revenue categories in 2025 and how much did each contribute?\",\n  \"expected_answer\": \"Payment network $19,476M and value-added services and solutions $13,315M\",\n  \"required_keywords\": \"19,476;13,315\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V29\",\n  \"company\": \"Visa\",\n  \"question_type\": \"detail\",\n  \"question\": \"According to Visa's 10-K, what was Visa's total payments and cash volume and how many payment credentials did it have?\",\n  \"expected_answer\": \"About $18 trillion in total payments and cash volume and over 5 billion payment credentials\",\n  \"required_keywords\": \"18 trillion;5 billion\",\n  \"answerable\": \"yes\"\n },\n {\n  \"id\": \"V30\",\n  \"company\": \"American Express\",\n  \"question_type\": \"detail\",\n  \"question\": \"How many American Express colleagues worked outside the United States at the end of 2025?\",\n  \"expected_answer\": \"Approximately 50,900 (of about 76,800 total)\",\n  \"required_keywords\": \"50,900\",\n  \"answerable\": \"yes\"\n }\n];\nreturn rows.map(r => ({ json: r }));",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "5aaf87a3-a23c-454c-95ee-4132887feff8",
+      "name": "[2] Read Golden Dataset",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst cfg = $('[2] Config').first().json;\nconst configs = cfg.configs.split(',').map(s => s.trim());\nconst reps = parseInt(cfg.repeats || '1');\nconst out = [];\nfor (let r = 1; r <= reps; r++)\n  for (const c of configs) {\n    const [strategy, retrieval, rerank] = c.split('|');\n    for (const q of $input.all())\n      out.push({ json: { ...q.json, strategy, retrieval, rerank, config: c.replace(/\\|/g, '+'), repeat: r, run_id: cfg.run_id } });\n  }\nreturn out;\n",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "7e5e4f01-fc3f-4a11-b416-3fa07a6a6bec",
+      "name": "[2] Expand Questions x Configs x Repeats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "54850816-d16a-40d6-8eb4-780ed3ea2dab",
+      "name": "[2] Loop",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        840,
+        1240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ...$input.first().json, t0: Date.now() } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "8813c91c-a6c3-45cf-8c72-d850adef5694",
+      "name": "[2] Start Timer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        1340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://{{ $('[2] Config').first().json.region }}-aiplatform.googleapis.com/v1/projects/{{ $('[2] Config').first().json.project_id }}/locations/{{ $('[2] Config').first().json.region }}/publishers/google/models/{{ $('[2] Config').first().json.embed_model }}:predict",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ instances: [{ content: $json.question, task_type: 'RETRIEVAL_QUERY' }], parameters: { outputDimensionality: 768 } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "711436c0-6b95-490b-91b1-6ca553af483c",
+      "name": "[2] Embed Question",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        1340
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_CREDENTIAL_ID",
+          "name": "Google service account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst q = $('[2] Start Timer').first().json;\nconst emb = \"'[\" + $input.first().json.predictions[0].embeddings.values.join(',') + \"]'::vector\";\nconst k = q.rerank === 'rerank' ? 20 : parseInt($('[2] Config').first().json.top_k);\nconst strat = \"'\" + q.strategy + \"'\";\nconst text = \"'\" + String(q.question).replace(/'/g, \"''\") + \"'\";\nlet sql;\nif (q.retrieval === 'vector') {\n  sql = `SELECT id, content FROM rag_chunks WHERE strategy=${strat} ORDER BY embedding <=> ${emb} LIMIT ${k};`;\n} else {\n  sql = `WITH vec AS (SELECT id, ROW_NUMBER() OVER (ORDER BY embedding <=> ${emb}) r FROM rag_chunks WHERE strategy=${strat} ORDER BY embedding <=> ${emb} LIMIT 40),\nkw AS (SELECT id, ROW_NUMBER() OVER (ORDER BY ts_rank_cd(tsv, qq) DESC) r FROM rag_chunks, websearch_to_tsquery('english', ${text}) qq WHERE strategy=${strat} AND tsv @@ qq ORDER BY ts_rank_cd(tsv, qq) DESC LIMIT 40)\nSELECT c.id, c.content, COALESCE(1.0/(60+vec.r),0)+COALESCE(1.0/(60+kw.r),0) AS score\nFROM rag_chunks c LEFT JOIN vec ON vec.id=c.id LEFT JOIN kw ON kw.id=c.id\nWHERE vec.id IS NOT NULL OR kw.id IS NOT NULL ORDER BY score DESC LIMIT ${k};`;\n}\nreturn [{ json: { sql } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "26ebb26a-580e-4244-a93b-bd89ba30ce8d",
+      "name": "[2] Build Retrieval SQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        1340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "id": "5dcd1417-fc4b-4f06-b7f8-e8bf000fb649",
+      "name": "[2] Retrieve from Neon",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1640,
+        1340
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst chunks = $input.all().filter(i => i.json.id).map(i => ({ id: String(i.json.id), content: i.json.content }));\nreturn [{ json: { ...$('[2] Start Timer').first().json, chunks } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "a94fb8e4-d909-4426-8250-c0c941ef61cb",
+      "name": "[2] Collect Chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        1340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "21e6c94d-a6f0-4961-a949-648363e30823",
+              "leftValue": "={{ $json.rerank }}",
+              "rightValue": "rerank",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "525f4dcb-a366-4c71-a6cc-93d5886c533e",
+      "name": "[2] Rerank?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2040,
+        1340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://aiplatform.googleapis.com/v1/projects/{{ $('[2] Config').first().json.project_id }}/locations/global/publishers/google/models/{{ $('[2] Config').first().json.gen_model }}:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'You are a search reranker. Given a question about company 10-K filings and candidate passages, pick the ' + $('[2] Config').first().json.top_k + ' passages most likely to contain the answer (right company, right fiscal year, the specific figure). Return JSON: {\"ids\": [ids in best-first order]}.\\n\\nQUESTION: ' + $json.question + '\\n\\n' + $json.chunks.map(c => 'ID ' + c.id + ':\\n' + c.content.slice(0, 1200)).join('\\n\\n---\\n\\n') }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "934eeecf-c7c6-4f00-a252-815b7cba8f53",
+      "name": "[2] LLM Rerank (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        1260
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_CREDENTIAL_ID",
+          "name": "Google service account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst base = $('[2] Collect Chunks').first().json;\nlet chunks = base.chunks;\nlet rr_in = 0, rr_out = 0;\nif (base.rerank === 'rerank') { const u = $input.first().json.usageMetadata || {}; rr_in = u.promptTokenCount || 0; rr_out = u.candidatesTokenCount || 0; }\nif (base.rerank === 'rerank') {\n  let keep = [];\n  try { keep = JSON.parse($input.first().json.candidates[0].content.parts[0].text).ids.map(String); } catch (e) {}\n  if (!keep.length) keep = chunks.slice(0, parseInt($('[2] Config').first().json.top_k)).map(c => c.id);\n  keep = keep.slice(0, parseInt($('[2] Config').first().json.top_k));\n  chunks = keep.map(id => chunks.find(c => c.id === id)).filter(Boolean);\n}\nconst context = chunks.map((c, i) => `[Chunk ${i + 1} | id ${c.id}]\\n${c.content}`).join('\\n\\n---\\n\\n');\nreturn [{ json: { ...base, chunks: undefined, retrieved_ids: chunks.map(c => c.id), context, rr_in, rr_out } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "8363be7b-a3eb-439a-8823-45451d305839",
+      "name": "[2] Assemble Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        1340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://aiplatform.googleapis.com/v1/projects/{{ $('[2] Config').first().json.project_id }}/locations/global/publishers/google/models/{{ $('[2] Config').first().json.gen_model }}:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ systemInstruction: { parts: [{ text: 'You are a financial analyst assistant. Answer ONLY from the provided 10-K excerpts. Give the specific figure and the company/fiscal year. If the excerpts do not contain the answer, reply exactly: I don\\'t know. Keep answers under 60 words.' }] }, contents: [{ role: 'user', parts: [{ text: 'Excerpts:\\n' + $json.context + '\\n\\nQuestion: ' + $json.question }] }], generationConfig: { temperature: 0.2 } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "6917060a-7493-4d97-8589-4f684e3d6121",
+      "name": "[2] Generate Answer (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        1340
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_CREDENTIAL_ID",
+          "name": "Google service account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst r = $input.first().json;\nconst base = $('[2] Assemble Context').first().json;\nconst answer = (r.candidates?.[0]?.content?.parts || []).map(p => p.text).join('').trim();\nreturn [{ json: { ...base, answer, latency_ms: Date.now() - base.t0,\n  in_tok: (r.usageMetadata?.promptTokenCount || 0) + (base.rr_in || 0), out_tok: (r.usageMetadata?.candidatesTokenCount || 0) + (base.rr_out || 0) } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "31b925ab-7534-4b15-89ea-14ac8c13053d",
+      "name": "[2] Capture Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2840,
+        1340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://aiplatform.googleapis.com/v1/projects/{{ $('[2] Config').first().json.project_id }}/locations/global/publishers/google/models/{{ $('[2] Config').first().json.judge_model }}:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'You are a strict grader. Compare the CANDIDATE answer to the EXPECTED answer for a question about company 10-K filings.\\nRules: score 1 if the candidate states the same key figure/fact (rounding like 45.9 vs 46 is fine) or, when the expected answer says the info is not available, the candidate declines/says I don\\'t know. Score 0 if the figure is wrong, missing, from the wrong company/year, or if it answers a question that should have been declined.\\n\\nQUESTION: ' + $json.question + '\\nEXPECTED: ' + $json.expected_answer + '\\nCANDIDATE: ' + $json.answer + '\\n\\nReturn JSON: {\"score\": 0 or 1, \"reason\": \"one sentence\"}' }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "766650bb-1e00-4073-a606-6f3b94c898f6",
+      "name": "[2] LLM Judge (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3040,
+        1340
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_CREDENTIAL_ID",
+          "name": "Google service account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst b = $('[2] Capture Answer').first().json;\nlet j = { score: null, reason: 'parse error' };\ntry { j = JSON.parse($input.first().json.candidates[0].content.parts[0].text); } catch (e) {}\nconst kws = String(b.required_keywords || '').split(';').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst ans = String(b.answer).toLowerCase();\nconst kw_hit = kws.length ? (kws.filter(k => ans.includes(k.replace(\"i don't know\", \"don't know\"))).length / kws.length) : null;\nconst q = s => \"'\" + String(s ?? '').replace(/'/g, \"''\") + \"'\";\nconst sql = `INSERT INTO rag_eval_runs (run_id, config, question_id, answer, retrieved_ids, judge_score, judge_reason, latency_ms, input_tokens, output_tokens)\nVALUES (${q(b.run_id)}, ${q(b.config)}, ${q(b.id + '#r' + b.repeat)}, ${q(b.answer)}, ARRAY[${(b.retrieved_ids || []).join(',') || 'NULL'}]::bigint[], ${j.score ?? 'NULL'}, ${q(j.reason + ' | kw=' + kw_hit)}, ${b.latency_ms}, ${b.in_tok}, ${b.out_tok});`;\nreturn [{ json: { sql } }];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "dc5934e9-226e-4738-9c2d-ced168cbde33",
+      "name": "[2] Score + Build Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3240,
+        1340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "id": "9f3e8f8c-d8b2-4cf1-bb04-8228a8f13746",
+      "name": "[2] Log to Neon",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3440,
+        1340
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=SELECT config,\n  COUNT(*) AS n,\n  ROUND(AVG(judge_score)::numeric, 3) AS accuracy,\n  ROUND(STDDEV(judge_score)::numeric, 3) AS acc_sd,\n  ROUND(AVG(latency_ms)) AS avg_latency_ms,\n  PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95_latency_ms,\n  ROUND(AVG(input_tokens)) AS avg_in_tok,\n  ROUND(AVG(output_tokens)) AS avg_out_tok\nFROM rag_eval_runs WHERE run_id = '{{ $('[2] Config').first().json.run_id }}'\nGROUP BY config ORDER BY accuracy DESC;",
+        "options": {}
+      },
+      "id": "c8799ab8-2eb2-463d-a086-5ec14e697051",
+      "name": "[2] Summary by Config",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1040,
+        1100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {},
+      "id": "75bd6a6e-e051-4026-bda3-567162590fad",
+      "name": "[3] Run Query",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        40,
+        2000
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT config, COUNT(*) n, ROUND(AVG(judge_score)::numeric,3) accuracy, ROUND(AVG(latency_ms)) avg_latency_ms, ROUND(AVG(input_tokens)) avg_in_tok, ROUND(AVG(output_tokens)) avg_out_tok FROM rag_eval_runs WHERE run_id LIKE 'final_%' GROUP BY 1 ORDER BY 3 DESC;",
+        "options": {}
+      },
+      "id": "be25e561-04bf-4dac-96d5-ef185bb6c04d",
+      "name": "[3] SQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        280,
+        2000
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "8a59871c-1639-4988-b632-0acbb94e2057",
+      "name": "[4] Run Re-judge",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        40,
+        2500
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "project_id",
+              "value": "your-gcp-project-id",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "judge_model",
+              "value": "gemini-3.8-flash",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "pass",
+              "value": "1",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3286c864-f583-4b4a-8e67-adf746c715ce",
+      "name": "[4] Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        2500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.run_id, e.config, e.question_id, e.answer, g.question, g.expected_answer FROM rag_eval_runs e JOIN rag_golden_v2 g ON g.id = split_part(e.question_id,'#',1) WHERE e.run_id LIKE 'v2_%' ORDER BY e.run_id, e.question_id;",
+        "options": {}
+      },
+      "id": "eb7bdca8-77c9-443b-95eb-21151d7e2cb7",
+      "name": "[4] Load answers + cleaned key",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        440,
+        2500
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://aiplatform.googleapis.com/v1/projects/{{ $('[4] Config').first().json.project_id }}/locations/global/publishers/google/models/{{ $('[4] Config').first().json.judge_model }}:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'You are a strict grader. Compare the CANDIDATE answer to the EXPECTED answer for a question about company 10-K filings.\\nRules: score 1 if the candidate states the same key figure/fact (rounding like 45.9 vs 46 is fine) or, when the expected answer says the info is not available, the candidate declines/says I don\\'t know. Score 0 if the figure is wrong, missing, from the wrong company/year, or if it answers a question that should have been declined.\\n\\nQUESTION: ' + $json.question + '\\nEXPECTED: ' + $json.expected_answer + '\\nCANDIDATE: ' + $json.answer + '\\n\\nReturn JSON: {\"score\": 0 or 1, \"reason\": \"one sentence\"}' }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1500
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "04640f57-190b-49d2-b95a-d595c46f5966",
+      "name": "[4] LLM Judge (same prompt)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        2500
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_CREDENTIAL_ID",
+          "name": "Google service account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const src = $('[4] Load answers + cleaned key').item.json;\nlet j = { score: null, reason: 'parse error' };\ntry { j = JSON.parse($json.candidates[0].content.parts[0].text); } catch (e) {}\nreturn { json: { pass: parseInt($('[4] Config').first().json.pass), run_id: src.run_id, config: src.config, question_id: src.question_id, judge_score: j.score, judge_reason: String(j.reason || '').slice(0, 500) } };"
+      },
+      "id": "9ed9cb6c-e083-417c-8ee7-82ab781de447",
+      "name": "[4] Parse score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        2500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "rag_rejudge",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "c8536f7f-86da-4e20-bc8f-f0fe5f00fba9",
+      "name": "[4] Log to rag_rejudge",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1040,
+        2500
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "YOUR_POSTGRES_CREDENTIAL_ID",
+          "name": "Neon Postgres"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "[1] Run Ingest": {
+      "main": [
+        [
+          {
+            "node": "[1] Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Config": {
+      "main": [
+        [
+          {
+            "node": "[1] Setup Neon Tables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Setup Neon Tables": {
+      "main": [
+        [
+          {
+            "node": "[1] List Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] List Files": {
+      "main": [
+        [
+          {
+            "node": "[1] Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Download PDF": {
+      "main": [
+        [
+          {
+            "node": "[1] Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "[1] Chunk (2 strategies)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Chunk (2 strategies)": {
+      "main": [
+        [
+          {
+            "node": "[1] Batch 20",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Embed Chunks (Vertex)": {
+      "main": [
+        [
+          {
+            "node": "[1] Build INSERT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Build INSERT": {
+      "main": [
+        [
+          {
+            "node": "[1] Insert into Neon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Insert into Neon": {
+      "main": [
+        [
+          {
+            "node": "[1] Batch 20",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[1] Batch 20": {
+      "main": [
+        [
+          {
+            "node": "[1] Done - row counts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[1] Embed Chunks (Vertex)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Run Benchmark": {
+      "main": [
+        [
+          {
+            "node": "[2] Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Config": {
+      "main": [
+        [
+          {
+            "node": "[2] Read Golden Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Read Golden Dataset": {
+      "main": [
+        [
+          {
+            "node": "[2] Expand Questions x Configs x Repeats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Expand Questions x Configs x Repeats": {
+      "main": [
+        [
+          {
+            "node": "[2] Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Loop": {
+      "main": [
+        [
+          {
+            "node": "[2] Summary by Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[2] Start Timer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Start Timer": {
+      "main": [
+        [
+          {
+            "node": "[2] Embed Question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Embed Question": {
+      "main": [
+        [
+          {
+            "node": "[2] Build Retrieval SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Build Retrieval SQL": {
+      "main": [
+        [
+          {
+            "node": "[2] Retrieve from Neon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Retrieve from Neon": {
+      "main": [
+        [
+          {
+            "node": "[2] Collect Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Collect Chunks": {
+      "main": [
+        [
+          {
+            "node": "[2] Rerank?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] LLM Rerank (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "[2] Assemble Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Assemble Context": {
+      "main": [
+        [
+          {
+            "node": "[2] Generate Answer (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Generate Answer (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "[2] Capture Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Capture Answer": {
+      "main": [
+        [
+          {
+            "node": "[2] LLM Judge (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] LLM Judge (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "[2] Score + Build Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Score + Build Log": {
+      "main": [
+        [
+          {
+            "node": "[2] Log to Neon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Log to Neon": {
+      "main": [
+        [
+          {
+            "node": "[2] Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[2] Rerank?": {
+      "main": [
+        [
+          {
+            "node": "[2] LLM Rerank (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[2] Assemble Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[3] Run Query": {
+      "main": [
+        [
+          {
+            "node": "[3] SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[4] Run Re-judge": {
+      "main": [
+        [
+          {
+            "node": "[4] Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[4] Config": {
+      "main": [
+        [
+          {
+            "node": "[4] Load answers + cleaned key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[4] Load answers + cleaned key": {
+      "main": [
+        [
+          {
+            "node": "[4] LLM Judge (same prompt)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[4] LLM Judge (same prompt)": {
+      "main": [
+        [
+          {
+            "node": "[4] Parse score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[4] Parse score": {
+      "main": [
+        [
+          {
+            "node": "[4] Log to rag_rejudge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
