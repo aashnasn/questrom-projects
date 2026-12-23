@@ -72,7 +72,3 @@ BA808 GenAI for Business Analytics, Boston University Questrom School of Busines
 - Elizabeth Lukina
 - Ingrid Felix Goncalves
 - Juan Duque
-
-## GenAI disclosure
-
-Claude (Anthropic) helped build the n8n workflows, charts and documentation. Gemini 3.8 Flash is part of the system being tested.
