@@ -1,0 +1,7 @@
+config,accuracy_corrected_key,accuracy_original_key,run1,run2,run3,sd_pts,avg_latency_s,median_p95_latency_s,avg_input_tokens,avg_output_tokens,usd_per_1k_intro_0.75_3.75,usd_per_1k_standard_1.50_7.50,comparison_accuracy,wrong_figures
+fixed+vector+none,100.0,92.0,100,100,100,0.0,10.6,19.0,4665,36,3.64,7.27,100,0
+fixed+hybrid+none,92.0,84.0,92,92,92,0.0,10.6,16.5,4676,32,3.63,7.25,50,0
+fixed+hybrid+rerank,97.3,89.3,96,96,100,1.9,18.5,30.6,11493,78,8.91,17.82,83,0
+structure+vector+none,92.0,84.0,92,92,92,0.0,8.0,15.2,3542,33,2.78,5.56,50,0
+structure+hybrid+none,88.0,80.0,88,88,88,0.0,10.4,17.3,3859,30,3.01,6.01,25,0
+structure+hybrid+rerank,98.7,90.7,100,100,96,1.9,21.4,35.0,11511,80,8.93,17.87,92,0

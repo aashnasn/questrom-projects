@@ -1,0 +1,6 @@
+question_id,question_type_original,fixed+vector+none,fixed+hybrid+none,fixed+hybrid+rerank,structure+vector+none,structure+hybrid+none,structure+hybrid+rerank,failure_mode
+Q05,fact_lookup (key corrected to unanswerable),3,3,3,3,3,3,"Abstained; figure is not in the filing (golden key error)"
+Q11,fact_lookup (key corrected to unanswerable),3,3,3,3,3,3,"Abstained; Maestro count not in the filing (golden key error)"
+Q18,comparison,0,3,2,3,3,1,"False abstain: top-5 context held only one company's net income"
+Q19,comparison,0,3,0,0,3,0,"False abstain: credit-risk comparison needs passages from all three filings"
+Q21,comparison,0,0,0,3,3,0,"False abstain: fiscal-year-end cover-page text missed by structure chunks"
